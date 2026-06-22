@@ -78,15 +78,29 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/")
 async def home(request: Request):
-    categories = await Category.all().order_by("name").prefetch_related(
-        Prefetch("items", queryset=Item.filter(price__isnull=False).order_by("-created_at"))
+    categories = (
+        await Category.all()
+        .order_by("name")
+        .prefetch_related(
+            Prefetch(
+                "items",
+                queryset=Item.filter(price__isnull=False).order_by("-created_at"),
+            )
+        )
     )
     chart_data = [
-        {"category": cat.name, "price": float(cat.items[0].price), "name": cat.items[0].name, "url": cat.items[0].url}
+        {
+            "category": cat.name,
+            "price": float(cat.items[0].price),
+            "name": cat.items[0].name,
+            "url": cat.items[0].url,
+        }
         for cat in categories
         if cat.items
     ]
-    last_updated = max((cat.items[0].created_at for cat in categories if cat.items), default=None)
+    last_updated = max(
+        (cat.items[0].created_at for cat in categories if cat.items), default=None
+    )
     return templates.TemplateResponse(
         request=request,
         name="home.html",
@@ -122,13 +136,6 @@ async def main():
     else:
         send_best_seller_alert(item_updates)
         return {"scraped": len(sellers), "notified": len(item_updates)}
-
-
-# async def latest_item(category_name: str):
-#     item = await Item.filter(category__name=category_name).order_by("-created_at").first()
-#     if not item:
-#         return {"error": "No items found for this category"}
-#     return {"category": category_name, "url": item.url}
 
 
 async def scrap_best_sellers():
