@@ -2,7 +2,7 @@ import json
 import logging
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from tortoise.contrib.fastapi import RegisterTortoise
 from models import Category, Item
 from mock import MOCK_BEST_SELLERS
@@ -10,10 +10,13 @@ from notify import send_best_seller_alert
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
 from crawl4ai.extraction_strategy import JsonCssExtractionStrategy
 from environs import Env
+from fastapi.templating import Jinja2Templates
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s"
 )
+templates = Jinja2Templates(directory="templates")
+
 env = Env()
 env.read_env()
 DEV = env.bool("DEBUG", default=False)
@@ -70,8 +73,8 @@ app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/")
-def home():
-    return {"response": "Hello World!"}
+def home(request: Request):
+    return templates.TemplateResponse(request=request, name="home.html")
 
 
 @app.get("/scrap")
@@ -149,7 +152,8 @@ async def scrap_best_sellers():
                 url = BASE_URL + url
 
             asin = item.get("asin") or None
-            price = item.get("price", "").strip() or None
+            raw_price = item.get("price", "").strip()
+            price = float(raw_price.replace("$", "").replace(",", "")) if raw_price else None
 
             results.append(
                 {
