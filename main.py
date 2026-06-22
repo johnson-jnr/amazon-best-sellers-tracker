@@ -42,6 +42,12 @@ schema = {
                     "attribute": "href",
                 },
                 {"name": "price", "selector": ".a-color-price", "type": "text"},
+                {
+                    "name": "asin",
+                    "selector": "[data-asin]",
+                    "type": "attribute",
+                    "attribute": "data-asin",
+                },
             ],
         },
     ],
@@ -82,17 +88,20 @@ async def main():
             await Item.filter(category_id=category.id).order_by("-created_at").first()
         )
 
-        if not last_scrapped_item or last_scrapped_item.url != new_item_data["url"]:
+        if not last_scrapped_item or last_scrapped_item.asin != new_item_data["asin"]:
             await Item.create(
                 category=category,
                 name=new_item_data["name"],
+                asin=new_item_data["asin"],
                 url=new_item_data["url"],
                 price=new_item_data["price"],
             )
             item_updates.append(entry)
-
-    send_best_seller_alert(item_updates)
-    return {"created": len(sellers)}
+    if not item_updates:
+        return {"response": "No updates"}
+    else:
+        send_best_seller_alert(item_updates)
+        return {"scraped": len(sellers), "notified": len(item_updates)}
 
 
 # async def latest_item(category_name: str):
@@ -139,12 +148,13 @@ async def scrap_best_sellers():
             if url and not url.startswith("http"):
                 url = BASE_URL + url
 
+            asin = item.get("asin") or None
             price = item.get("price", "").strip() or None
 
             results.append(
                 {
                     "category": category,
-                    "item": {"name": name, "url": url, "price": price},
+                    "item": {"name": name, "asin": asin, "url": url, "price": price},
                 }
             )
 

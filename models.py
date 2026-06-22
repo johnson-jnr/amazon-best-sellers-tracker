@@ -20,6 +20,7 @@ class Item(models.Model):
         "models.Category", related_name="items", on_delete=fields.CASCADE
     )
     name = fields.CharField(max_length=255)
+    asin = fields.CharField(max_length=10, null=True)
     url = fields.TextField(null=True)
     price = fields.CharField(max_length=50, null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
