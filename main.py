@@ -3,6 +3,7 @@ import logging
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
 from tortoise.contrib.fastapi import RegisterTortoise
 from tortoise.queryset import Prefetch
 from models import Category, Item
@@ -72,6 +73,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/")
@@ -80,19 +82,15 @@ async def home(request: Request):
         Prefetch("items", queryset=Item.filter(price__isnull=False).order_by("-created_at"))
     )
     chart_data = [
-        {
-            "category": cat.name,
-            "price": float(cat.items[0].price),
-            "currency": cat.items[0].currency,
-            "name": cat.items[0].name,
-        }
+        {"category": cat.name, "price": float(cat.items[0].price), "name": cat.items[0].name, "url": cat.items[0].url}
         for cat in categories
         if cat.items
     ]
+    last_updated = max((cat.items[0].created_at for cat in categories if cat.items), default=None)
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"chart_data": chart_data},
+        context={"chart_data": chart_data, "last_updated": last_updated},
     )
 
 
@@ -117,7 +115,6 @@ async def main():
                 asin=new_item_data["asin"],
                 url=new_item_data["url"],
                 price=new_item_data["price"],
-                currency=new_item_data["currency"],
             )
             item_updates.append(entry)
     if not item_updates:
@@ -172,12 +169,12 @@ async def scrap_best_sellers():
                 url = BASE_URL + url
 
             asin = item.get("asin") or None
-            price, currency = parse_price(item.get("price", ""))
+            price = parse_price(item.get("price", ""))
 
             results.append(
                 {
                     "category": category,
-                    "item": {"name": name, "asin": asin, "url": url, "price": price, "currency": currency},
+                    "item": {"name": name, "asin": asin, "url": url, "price": price},
                 }
             )
 

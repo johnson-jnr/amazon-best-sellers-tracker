@@ -23,7 +23,6 @@ class Item(models.Model):
     asin = fields.CharField(max_length=10, null=True)
     url = fields.TextField(null=True)
     price = fields.DecimalField(max_digits=10, decimal_places=2, null=True)
-    currency = fields.CharField(max_length=10, null=True)
     created_at = fields.DatetimeField(auto_now_add=True)
     updated_at = fields.DatetimeField(auto_now=True)
 
