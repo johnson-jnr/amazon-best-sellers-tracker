@@ -30,7 +30,7 @@ def home():
     return { "response": "Welcome" }
 
 @app.get("/example")
-async def get_bestsellers():
+async def get_example():
     async with AsyncWebCrawler() as crawler:
         result = await crawler.arun(
             url="https://www.example.com",
