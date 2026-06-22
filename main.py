@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from tortoise.contrib.fastapi import RegisterTortoise
 from tortoise.queryset import Prefetch
-from models import Category, Item
+from models import Category, Item, ScrapeLog
 from mock import MOCK_BEST_SELLERS
 from notify import send_best_seller_alert
 from utils import parse_price
@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s"
 )
+logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="templates")
 
 env = Env()
@@ -98,9 +99,8 @@ async def home(request: Request):
         for cat in categories
         if cat.items
     ]
-    last_updated = max(
-        (cat.items[0].created_at for cat in categories if cat.items), default=None
-    )
+    last_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("-scraped_at").first()
+    last_updated = last_log.scraped_at if last_log else None
     return templates.TemplateResponse(
         request=request,
         name="home.html",
@@ -108,37 +108,71 @@ async def home(request: Request):
     )
 
 
-@app.get("/scrap")
+@app.get("/scrape")
 async def main():
-    sellers = await scrap_best_sellers()
-    item_updates = []
+    logger.info("Scrape started for %s", BASE_URL)
+    try:
+        sellers = await scrape_best_sellers()
 
-    for entry in sellers:
-        category, _ = await Category.get_or_create(name=entry["category"])
+        if isinstance(sellers, dict) and "error" in sellers:
+            logger.error("Crawl failed: %s", sellers["error"])
+            await ScrapeLog.create(source=BASE_URL, status="failed", error=sellers["error"])
+            return sellers
 
-        new_item_data = entry["item"]
+        if not sellers:
+            logger.warning("Scrape returned no items — possible selector change or bot block")
+            await ScrapeLog.create(source=BASE_URL, status="failed", error="No items extracted")
+            return {"error": "No items extracted"}
 
-        last_scrapped_item = (
-            await Item.filter(category_id=category.id).order_by("-created_at").first()
-        )
+        item_updates = []
 
-        if not last_scrapped_item or last_scrapped_item.asin != new_item_data["asin"]:
-            await Item.create(
-                category=category,
-                name=new_item_data["name"],
-                asin=new_item_data["asin"],
-                url=new_item_data["url"],
-                price=new_item_data["price"],
+        for entry in sellers:
+            category, _ = await Category.get_or_create(name=entry["category"])
+
+            new_item_data = entry["item"]
+
+            last_scraped_item = (
+                await Item.filter(category_id=category.id).order_by("-created_at").first()
             )
-            item_updates.append(entry)
-    if not item_updates:
-        return {"response": "No updates"}
-    else:
+
+            if not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]:
+                await Item.create(
+                    category=category,
+                    name=new_item_data["name"],
+                    asin=new_item_data["asin"],
+                    url=new_item_data["url"],
+                    price=new_item_data["price"],
+                )
+                item_updates.append(entry)
+                logger.info("New #1 in '%s': %s", entry["category"], new_item_data["name"])
+
+        if not item_updates:
+            await ScrapeLog.create(
+                source=BASE_URL,
+                status="success",
+                items_scraped=len(sellers),
+                items_updated=0,
+            )
+            logger.info("Scrape complete — %d scraped, 0 updated", len(sellers))
+            return {"response": "No updates"}
+
         send_best_seller_alert(item_updates)
+        await ScrapeLog.create(
+            source=BASE_URL,
+            status="success",
+            items_scraped=len(sellers),
+            items_updated=len(item_updates),
+        )
+        logger.info("Scrape complete — %d scraped, %d updated", len(sellers), len(item_updates))
         return {"scraped": len(sellers), "notified": len(item_updates)}
 
+    except Exception as e:
+        logger.exception("Scrape failed with unexpected error: %s", e)
+        await ScrapeLog.create(source=BASE_URL, status="failed", error=str(e))
+        raise
 
-async def scrap_best_sellers():
+
+async def scrape_best_sellers():
     # return MOCK_BEST_SELLERS
 
     browser_config = BrowserConfig(

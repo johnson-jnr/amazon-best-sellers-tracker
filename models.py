@@ -1,5 +1,4 @@
 from tortoise import fields, models
-from tortoise.contrib.pydantic import pydantic_model_creator
 
 
 class Category(models.Model):
@@ -28,6 +27,19 @@ class Item(models.Model):
 
     class Meta:
         table = "item"
+
+
+class ScrapeLog(models.Model):
+    id = fields.IntField(primary_key=True)
+    source = fields.CharField(max_length=255)
+    scraped_at = fields.DatetimeField(auto_now_add=True)
+    status = fields.CharField(max_length=20)  # "success" or "failed"
+    items_scraped = fields.IntField(default=0)
+    items_updated = fields.IntField(default=0)
+    error = fields.TextField(null=True)
+
+    class Meta:
+        table = "scrape_log"
 
 
 # Category_Pydantic = pydantic_model_creator(Category, name="Category")

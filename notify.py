@@ -39,7 +39,7 @@ def send_best_seller_alert(updates: list[dict]):
         <tr>
             <td style="padding:8px;border:1px solid #ddd"><strong>{category}</strong></td>
             <td style="padding:8px;border:1px solid #ddd">{item["name"]}</td>
-            <td style="padding:8px;border:1px solid #ddd">{item["price"] or "N/A"}</td>
+            <td style="padding:8px;border:1px solid #ddd">${f"{item['price']:,.2f}" if item["price"] is not None else "N/A"}</td>
             <td style="padding:8px;border:1px solid #ddd"><a href="{item["url"]}">View on Amazon</a></td>
         </tr>
         """
