@@ -3,9 +3,74 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home</title>
+    <title>Amazon Best Sellers</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body>
-    <h2> Hello World </h2>
+<body class="bg-gray-100 min-h-screen p-8">
+
+    <h1 class="text-2xl font-bold text-gray-800 mb-8">Amazon Best Sellers Dashboard</h1>
+
+    <div class="bg-white rounded-2xl shadow p-6 max-w-4xl">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Current #1 Price by Category</h2>
+        {% if chart_data %}
+            <canvas id="priceChart" height="100"></canvas>
+            <script>
+                const chartData = {{ chart_data | tojson }};
+                const labels = chartData.map(d => d.category);
+                const prices = chartData.map(d => d.price);
+                const currency = chartData[0]?.currency ?? "Price";
+
+                new Chart(document.getElementById("priceChart"), {
+                    type: "bar",
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: "Price",
+                            data: prices,
+                            backgroundColor: "rgba(99, 102, 241, 0.7)",
+                            borderColor: "rgba(99, 102, 241, 1)",
+                            borderWidth: 1,
+                            borderRadius: 4,
+                        }]
+                    },
+                    options: {
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: ctx => { const n = chartData[ctx[0].dataIndex].name; return n.length > 100 ? n.substring(0, 40) + "…" : n; },
+                                    label: ctx => ` ${chartData[ctx.dataIndex].currency ?? ""} ${ctx.parsed.y.toLocaleString()}`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: currency,
+                                    font: { size: 12 },
+                                    color: "#6b7280"
+                                },
+                                ticks: {
+                                    callback: value => value.toLocaleString()
+                                }
+                            },
+                            x: {
+                                ticks: {
+                                    maxRotation: 30,
+                                    minRotation: 15
+                                }
+                            }
+                        }
+                    }
+                });
+            </script>
+        {% else %}
+            <p class="text-gray-400 text-sm">No data yet. Run <code>/scrap</code> to populate.</p>
+        {% endif %}
+    </div>
+
 </body>
 </html>
