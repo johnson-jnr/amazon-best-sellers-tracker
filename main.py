@@ -8,7 +8,7 @@ from tortoise.contrib.fastapi import RegisterTortoise
 from tortoise.queryset import Prefetch
 from models import Category, Item, ScrapeLog
 from mock import MOCK_BEST_SELLERS
-from notify import send_best_seller_alert
+from notify import send_best_seller_alert, send_empty_scrape_alert
 from utils import parse_price
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
 from crawl4ai.extraction_strategy import JsonCssExtractionStrategy
@@ -122,6 +122,7 @@ async def main():
         if not sellers:
             logger.warning("Scrape returned no items — possible selector change or bot block")
             await ScrapeLog.create(source=BASE_URL, status="failed", error="No items extracted")
+            send_empty_scrape_alert(["Amazon Best Sellers"])
             return {"error": "No items extracted"}
 
         item_updates = []
