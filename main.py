@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import datetime, timezone
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -83,28 +84,43 @@ async def home(request: Request):
         await Category.all()
         .order_by("name")
         .prefetch_related(
-            Prefetch(
-                "items",
-                queryset=Item.filter(price__isnull=False).order_by("-created_at"),
-            )
+            Prefetch("items", queryset=Item.all().order_by("created_at"))
         )
     )
-    chart_data = [
-        {
-            "category": cat.name,
-            "price": float(cat.items[0].price),
-            "name": cat.items[0].name,
-            "url": cat.items[0].url,
-        }
-        for cat in categories
-        if cat.items
-    ]
+
     last_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("-scraped_at").first()
     last_updated = last_log.scraped_at if last_log else None
+    ceiling = last_log.scraped_at if last_log else datetime.now(timezone.utc)
+
+    chart_data = []
+    reign_data = []
+
+    for cat in categories:
+        items = list(cat.items)
+
+        priced = [i for i in items if i.price is not None]
+        if priced:
+            latest = max(priced, key=lambda i: i.created_at)
+            chart_data.append({
+                "category": cat.name,
+                "price": float(latest.price),
+                "name": latest.name,
+                "url": latest.url,
+            })
+
+        for i, item in enumerate(items):
+            end = items[i + 1].created_at if i + 1 < len(items) else ceiling
+            reign_data.append({
+                "category": cat.name,
+                "name": item.name,
+                "url": item.url,
+                "start": item.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            })
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"chart_data": chart_data, "last_updated": last_updated},
+        context={"chart_data": chart_data, "reign_data": reign_data, "last_updated": last_updated},
     )
 
 

@@ -7,6 +7,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
     <script src="/static/js/utils.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen p-8">
@@ -72,7 +73,7 @@
                         onClick: (event, elements) => {
                             if (elements.length > 0) {
                                 const url = chartData[elements[0].index].url;
-                                if (url) window.open(url, '_blank');
+                                if (url) window.open(url, '_blank', 'noopener,noreferrer');
                             }
                         },
                         scales: {
@@ -103,6 +104,146 @@
             <p class="text-gray-400 text-sm">No data yet. Run <code>/scrape</code> to populate.</p>
         {% endif %}
     </div>
+
+    {% if reign_data %}
+    <div class="bg-white rounded-2xl shadow p-6 max-w-4xl mt-6">
+        <div class="flex items-center justify-between mb-1">
+            <h2 class="text-lg font-semibold text-gray-700">#1 Spot Reign History by Category</h2>
+            <select id="reignFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
+                <option value="week" selected>Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+            </select>
+        </div>
+        <p class="text-xs text-gray-400 mb-4">Each block is one product's time at #1. Boundaries = changeovers.</p>
+        <div id="reignChartWrap">
+            <canvas id="reignChart"></canvas>
+        </div>
+        <script>
+            const reignRaw = {{ reign_data | tojson }};
+
+            const reignCategories = [...new Set(reignRaw.map(r => r.category))];
+            const reignsByCategory = {};
+            reignCategories.forEach(cat => {
+                reignsByCategory[cat] = reignRaw.filter(r => r.category === cat);
+            });
+
+            const maxReigns = Math.max(...reignCategories.map(cat => reignsByCategory[cat].length));
+
+            const reignDatasets = [];
+            const reignMeta = [];
+
+            for (let i = 0; i < maxReigns; i++) {
+                const data = [];
+                const meta = [];
+
+                reignCategories.forEach(cat => {
+                    const reign = reignsByCategory[cat][i];
+                    if (!reign) {
+                        data.push(null);
+                        meta.push(null);
+                    } else {
+                        data.push([new Date(reign.start).getTime(), new Date(reign.end).getTime()]);
+                        meta.push({ name: reign.name, url: reign.url });
+                    }
+                });
+
+                reignDatasets.push({
+                    data,
+                    backgroundColor: COLOR_PALETTE[i % COLOR_PALETTE.length],
+                    borderWidth: 1,
+                    borderColor: '#fff',
+                    borderRadius: 3,
+                });
+                reignMeta.push(meta);
+            }
+
+            document.getElementById("reignChartWrap").style.height = Math.max(300, reignCategories.length * 32) + 'px';
+
+            const REIGN_RANGES = {
+                week:  { ms: 7 * 864e5,    unit: 'day' },
+                month: { ms: 30 * 864e5,   unit: 'week' },
+                year:  { ms: 365 * 864e5,  unit: 'month' },
+            };
+
+            const now = Date.now();
+            const defaultRange = REIGN_RANGES['week'];
+
+            const reignChart = new Chart(document.getElementById("reignChart"), {
+                plugins: [ChartDataLabels],
+                type: 'bar',
+                data: { labels: reignCategories, datasets: reignDatasets },
+                options: {
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    layout: { padding: { right: 140 } },
+                    plugins: {
+                        legend: { display: false },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'right',
+                            clip: false,
+                            display: 'auto',
+                            color: '#374151',
+                            font: { size: 11 },
+                            padding: { left: 4 },
+                            formatter: (value, context) => {
+                                const m = reignMeta[context.datasetIndex]?.[context.dataIndex];
+                                if (!m) return null;
+                                const name = m.name;
+                                return name.length > 18 ? name.substring(0, 18) + '…' : name;
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: ctx => {
+                                    const name = reignMeta[ctx[0].datasetIndex]?.[ctx[0].dataIndex]?.name || '';
+                                    const size = 60;
+                                    const lines = [];
+                                    for (let i = 0; i < name.length; i += size) lines.push(name.slice(i, i + size));
+                                    return lines;
+                                },
+                                label: ctx => {
+                                    if (!ctx.raw) return '';
+                                    const fmt = d => new Date(d).toLocaleDateString();
+                                    return `${fmt(ctx.raw[0])} → ${fmt(ctx.raw[1])}`;
+                                }
+                            }
+                        }
+                    },
+                    onHover: (event, elements) => {
+                        event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+                    },
+                    onClick: (event, elements) => {
+                        if (!elements.length) return;
+                        const { datasetIndex, index } = elements[0];
+                        const url = reignMeta[datasetIndex]?.[index]?.url;
+                        if (url) window.open(url, '_blank', 'noopener,noreferrer');
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            min: now - defaultRange.ms,
+                            max: now,
+                            time: { unit: defaultRange.unit },
+                            title: { display: true, text: 'Date', color: '#6b7280' },
+                        },
+                        y: { stacked: true }
+                    }
+                }
+            });
+
+            document.getElementById("reignFilter").addEventListener('change', e => {
+                const { ms, unit } = REIGN_RANGES[e.target.value];
+                const now = Date.now();
+                reignChart.options.scales.x.min = now - ms;
+                reignChart.options.scales.x.max = now;
+                reignChart.options.scales.x.time.unit = unit;
+                reignChart.update();
+            });
+        </script>
+    </div>
+    {% endif %}
 
 </body>
 </html>
