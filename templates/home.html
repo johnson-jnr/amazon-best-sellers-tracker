@@ -15,9 +15,9 @@
 
     <main>
         <div class="text-center py-4 mb-6">
-            <h1 class="text-2xl font-bold text-gray-800">Amazon Best Sellers Dashboard</h1>
+            <h1 class="text-2xl font-bold text-gray-800">Amazon Best Sellers Tracker</h1>
             {% if last_updated %}
-                <p class="text-xs text-gray-400 mt-1">Last updated: {{ last_updated.strftime("%b %d, %Y %I:%M %p") }}</p>
+                <p class="text-xs text-gray-400 mt-1">Last scraped: {{ last_updated.strftime("%b %d, %Y %I:%M %p") }}</p>
             {% endif %}
         </div>
 
