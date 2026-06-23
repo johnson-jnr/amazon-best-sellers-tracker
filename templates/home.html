@@ -16,9 +16,17 @@
     <main>
         <div class="text-center py-4 mb-6">
             <h1 class="text-2xl font-bold text-gray-800">Amazon Best Sellers Tracker</h1>
-            {% if last_updated %}
-                <p class="text-xs text-gray-400 mt-1">Last scraped: {{ last_updated.strftime("%b %d, %Y %I:%M %p") }}</p>
-            {% endif %}
+            <div class="flex items-center justify-center gap-2 mt-1">
+                {% if first_scraped %}
+                    <p class="text-xs text-gray-400">Started scraping: {{ first_scraped.strftime("%b %d, %Y") }}</p>
+                {% endif %}
+                {% if first_scraped and last_updated %}
+                <span class="text-gray-300">|</span>
+                {% endif %}
+                {% if last_updated %}
+                    <p class="text-xs text-gray-400">Last scraped: {{ last_updated.strftime("%b %d, %Y %I:%M %p") }}</p>
+                {% endif %}
+            </div>
         </div>
 
         {# Top row: price chart + current best sellers table side by side #}
@@ -26,7 +34,7 @@
 
             {# Bar chart: latest #1 product price per category #}
             <div class="bg-white rounded-2xl shadow p-6 flex flex-col h-full">
-                <h2 class="text-lg font-semibold text-gray-700 mb-4">Price by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">#1 Item by Category</h2>
                 {% if chart_data %}
                     <div class="flex-1 relative">
                         <canvas id="priceChart"></canvas>
@@ -130,9 +138,9 @@
                 <table class="w-full text-sm text-left">
                     <thead>
                         <tr class="bg-gray-50 text-gray-500 uppercase text-[10px]">
-                            <th class="px-4 py-3 font-medium">Category</th>
-                            <th class="px-4 py-3 font-medium">Product</th>
-                            <th class="px-4 py-3 font-medium">Price</th>
+                            <th class="px-4 py-3 font-bold">Category</th>
+                            <th class="px-4 py-3 font-bold">Product</th>
+                            <th class="px-4 py-3 font-bold">Price</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -156,14 +164,13 @@
         {% if reign_data %}
         <div class="bg-white rounded-2xl shadow p-6 mt-8">
             <div class="flex items-center justify-between mb-1">
-                <h2 class="text-lg font-semibold text-gray-700">#1 Spot Reign History by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700">#1 Reign History by Category</h2>
                 <select id="reignFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
                     <option value="week" selected>Week</option>
                     <option value="month">Month</option>
                     <option value="year">Year</option>
                 </select>
             </div>
-            <p class="text-xs text-gray-400 mb-4">Each block is one product's time at #1. Boundaries = changeovers.</p>
             <div id="reignChartWrap">
                 <canvas id="reignChart"></canvas>
             </div>
@@ -233,7 +240,7 @@
                                 align: 'right',
                                 clip: false,
                                 display: 'auto',
-                                color: '#374151',
+                                color: '#9ca3af',
                                 font: { size: 11 },
                                 padding: { left: 4 },
                                 formatter: (value, context) => {
@@ -298,14 +305,13 @@
         {% if changes_data.week or changes_data.month or changes_data.year %}
         <div class="bg-white rounded-2xl shadow p-6 mt-8">
             <div class="flex items-center justify-between mb-1">
-                <h2 class="text-lg font-semibold text-gray-700">Most Frequent #1 Changes by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700">#1 Turnover by Category</h2>
                 <select id="changesFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
                     <option value="week" selected>Week</option>
                     <option value="month">Month</option>
                     <option value="year">Year</option>
                 </select>
             </div>
-            <p class="text-xs text-gray-400 mb-4">Number of times the #1 product changed in each category.</p>
             <div id="changesChartWrap">
             <canvas id="changesChart"></canvas>
         </div>
@@ -313,9 +319,9 @@
             <script>
                 const changesData = {{ changes_data | tojson }};
                 const CHANGES_AXIS_LABELS = {
-                    week: 'Number of changes per week',
-                    month: 'Number of changes per month',
-                    year: 'Number of changes per year',
+                    week: 'Number of changes this week',
+                    month: 'Number of changes this month',
+                    year: 'Number of changes this year',
                 };
 
                 function getChangesForRange(rangeKey) {
@@ -377,7 +383,7 @@
                             x: {
                                 beginAtZero: true,
                                 ticks: { stepSize: 1 },
-                                title: { display: true, text: CHANGES_AXIS_LABELS['week'], color: '#6b7280' }
+                                title: { display: true, text: CHANGES_AXIS_LABELS['week'], color: '#6b7280',  padding: { top: 0 } }
                             }
                         }
                     }

@@ -109,7 +109,9 @@ async def home(request: Request):
     )
 
     last_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("-scraped_at").first()
+    first_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("scraped_at").first()
     last_updated = last_log.scraped_at if last_log else None
+    first_scraped = first_log.scraped_at if first_log else None
     ceiling = last_log.scraped_at if last_log else datetime.now(timezone.utc)
 
     chart_data = []
@@ -142,7 +144,7 @@ async def home(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"chart_data": chart_data, "reign_data": reign_data, "changes_data": changes_data, "last_updated": last_updated},
+        context={"chart_data": chart_data, "reign_data": reign_data, "changes_data": changes_data, "last_updated": last_updated, "first_scraped": first_scraped},
     )
 
 
