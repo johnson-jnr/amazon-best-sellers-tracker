@@ -1,11 +1,12 @@
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from tortoise.contrib.fastapi import RegisterTortoise
+from tortoise.functions import Count
 from tortoise.queryset import Prefetch
 from models import Category, Item, ScrapeLog
 from mock import MOCK_BEST_SELLERS
@@ -78,6 +79,25 @@ app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
+async def _build_changes_data(ceiling: datetime) -> dict:
+    ranges = {"week": 7, "month": 30, "year": 365}
+    result = {}
+    for key, days in ranges.items():
+        cutoff = ceiling - timedelta(days=days)
+        rows = (
+            await Item.filter(created_at__gte=cutoff, created_at__lte=ceiling)
+            .group_by("category_id")
+            .annotate(count=Count("id"))
+            .values("category__name", "count")
+        )
+        result[key] = sorted(
+            [{"category": r["category__name"], "count": r["count"]} for r in rows],
+            key=lambda x: x["count"],
+            reverse=True,
+        )
+    return result
+
+
 @app.get("/")
 async def home(request: Request):
     categories = (
@@ -117,10 +137,12 @@ async def home(request: Request):
                 "start": item.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
             })
+    changes_data = await _build_changes_data(ceiling)
+
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"chart_data": chart_data, "reign_data": reign_data, "last_updated": last_updated},
+        context={"chart_data": chart_data, "reign_data": reign_data, "changes_data": changes_data, "last_updated": last_updated},
     )
 
 

@@ -252,5 +252,87 @@
     </div>
     {% endif %}
 
+    {% if changes_data.week or changes_data.month or changes_data.year %}
+    <div class="bg-white rounded-2xl shadow p-6 max-w-4xl mt-6">
+        <div class="flex items-center justify-between mb-1">
+            <h2 class="text-lg font-semibold text-gray-700">Most Frequent #1 Changes by Category</h2>
+            <select id="changesFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
+                <option value="week" selected>Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+            </select>
+        </div>
+        <p class="text-xs text-gray-400 mb-4">Number of times the #1 product changed in each category.</p>
+        <canvas id="changesChart" height="100"></canvas>
+        <p id="changesEmpty" class="text-gray-400 text-sm hidden">No changes recorded for this period.</p>
+        <script>
+            const changesData = {{ changes_data | tojson }};
+
+            function getChangesForRange(rangeKey) {
+                const rows = changesData[rangeKey];
+                return {
+                    labels: rows.map(r => r.category),
+                    values: rows.map(r => r.count),
+                };
+            }
+
+            function applyChangesRange(rangeKey) {
+                const { labels, values } = getChangesForRange(rangeKey);
+                const isEmpty = labels.length === 0;
+                document.getElementById("changesChart").classList.toggle("hidden", isEmpty);
+                document.getElementById("changesEmpty").classList.toggle("hidden", !isEmpty);
+                if (!isEmpty) {
+                    changesChart.data.labels = labels;
+                    changesChart.data.datasets[0].data = values;
+                    changesChart.data.datasets[0].backgroundColor = labels.map((_, i) => COLOR_PALETTE[i % COLOR_PALETTE.length]);
+                    changesChart.update();
+                }
+            }
+
+            const initialChanges = getChangesForRange('week');
+
+            const changesChart = new Chart(document.getElementById("changesChart"), {
+                type: 'bar',
+                data: {
+                    labels: initialChanges.labels,
+                    datasets: [{
+                        data: initialChanges.values,
+                        backgroundColor: initialChanges.labels.map((_, i) => COLOR_PALETTE[i % COLOR_PALETTE.length]),
+                        borderRadius: 4,
+                        borderWidth: 1,
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    animations: {
+                        x: {
+                            duration: 700,
+                            easing: 'easeOutQuart',
+                            delay: context => context.dataIndex * 60,
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` ${ctx.parsed.x} change${ctx.parsed.x !== 1 ? 's' : ''}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 },
+                            title: { display: true, text: '# of #1 changes', color: '#6b7280' }
+                        }
+                    }
+                }
+            });
+
+            document.getElementById("changesFilter").addEventListener('change', e => applyChangesRange(e.target.value));
+        </script>
+    </div>
+    {% endif %}
+
 </body>
 </html>
