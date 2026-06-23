@@ -129,7 +129,7 @@
                 <h2 class="text-lg font-semibold text-gray-700 mb-4">Current Best Sellers</h2>
                 <table class="w-full text-sm text-left">
                     <thead>
-                        <tr class="bg-gray-50 text-gray-500 uppercase text-xs">
+                        <tr class="bg-gray-50 text-gray-500 uppercase text-[10px]">
                             <th class="px-4 py-3 font-medium">Category</th>
                             <th class="px-4 py-3 font-medium">Product</th>
                             <th class="px-4 py-3 font-medium">Price</th>
@@ -137,7 +137,7 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         {% for item in chart_data | sort(attribute='category') %}
-                        <tr class="hover:bg-gray-50">
+                        <tr class="hover:bg-gray-50 text-xs">
                             <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ item.category }}</td>
                             <td class="px-4 py-3 text-gray-800">
                                 <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="hover:underline hover:text-blue-600">{{ item.name }}</a>
@@ -202,6 +202,7 @@
                         borderWidth: 1,
                         borderColor: '#fff',
                         borderRadius: 3,
+                        maxBarThickness: 24,
                     });
                     reignMeta.push(meta);
                 }
@@ -341,7 +342,7 @@
 
                 const initialChanges = getChangesForRange('week');
 
-                document.getElementById("changesChartWrap").style.height = Math.max(200, initialChanges.labels.length * 60) + 'px';
+                document.getElementById("changesChartWrap").style.height = Math.max(200, initialChanges.labels.length * 56) + 'px';
 
                 const changesChart = new Chart(document.getElementById("changesChart"), {
                     type: 'bar',
