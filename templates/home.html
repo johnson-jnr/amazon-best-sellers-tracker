@@ -76,6 +76,13 @@
                                 if (url) window.open(url, '_blank', 'noopener,noreferrer');
                             }
                         },
+                        animations: {
+                            y: {
+                                duration: 1000,
+                                easing: 'easeOutQuart',
+                                delay: context => context.dataIndex * 80
+                            }
+                        },
                         scales: {
                             y: {
                                 beginAtZero: true,
