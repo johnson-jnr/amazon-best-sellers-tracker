@@ -19,6 +19,7 @@
         {% if last_updated %}
             <p class="text-xs text-gray-400 mb-4">Last updated: {{ last_updated.strftime("%b %d, %Y %I:%M %p") }}</p>
         {% endif %}
+        {# Bar chart: latest #1 product price per category #}
         {% if chart_data %}
             <canvas id="priceChart" height="100"></canvas>
             <script>
@@ -112,6 +113,7 @@
         {% endif %}
     </div>
 
+    {# Horizontal bar chart: how long each product held the #1 spot per category, filterable by week/month/year #}
     {% if reign_data %}
     <div class="bg-white rounded-2xl shadow p-6 max-w-4xl mt-6">
         <div class="flex items-center justify-between mb-1">
@@ -233,7 +235,7 @@
                             min: now - defaultRange.ms,
                             max: now,
                             time: { unit: defaultRange.unit },
-                            title: { display: true, text: 'Date', color: '#6b7280' },
+                            title: { display: false },
                         },
                         y: { stacked: true }
                     }
@@ -252,6 +254,7 @@
     </div>
     {% endif %}
 
+    {# Horizontal bar chart: number of times the #1 product changed per category, filterable by week/month/year #}
     {% if changes_data.week or changes_data.month or changes_data.year %}
     <div class="bg-white rounded-2xl shadow p-6 max-w-4xl mt-6">
         <div class="flex items-center justify-between mb-1">
@@ -267,6 +270,11 @@
         <p id="changesEmpty" class="text-gray-400 text-sm hidden">No changes recorded for this period.</p>
         <script>
             const changesData = {{ changes_data | tojson }};
+            const CHANGES_AXIS_LABELS = {
+                week: 'Number of changes per week',
+                month: 'Number of changes per month',
+                year: 'Number of changes per year',
+            };
 
             function getChangesForRange(rangeKey) {
                 const rows = changesData[rangeKey];
@@ -285,6 +293,7 @@
                     changesChart.data.labels = labels;
                     changesChart.data.datasets[0].data = values;
                     changesChart.data.datasets[0].backgroundColor = labels.map((_, i) => COLOR_PALETTE[i % COLOR_PALETTE.length]);
+                    changesChart.options.scales.x.title.text = CHANGES_AXIS_LABELS[rangeKey];
                     changesChart.update();
                 }
             }
@@ -323,7 +332,7 @@
                         x: {
                             beginAtZero: true,
                             ticks: { stepSize: 1 },
-                            title: { display: true, text: '# of #1 changes', color: '#6b7280' }
+                            title: { display: true, text: CHANGES_AXIS_LABELS['week'], color: '#6b7280' }
                         }
                     }
                 }
@@ -331,6 +340,33 @@
 
             document.getElementById("changesFilter").addEventListener('change', e => applyChangesRange(e.target.value));
         </script>
+    </div>
+    {% endif %}
+
+    {# Table: current #1 product per category with name, category, and price #}
+    {% if chart_data %}
+    <div class="bg-white rounded-2xl shadow p-6 max-w-4xl mt-6">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Current Best Sellers</h2>
+        <table class="w-full text-sm text-left">
+            <thead>
+                <tr class="bg-gray-50 text-gray-500 uppercase text-xs">
+                    <th class="px-4 py-3 font-medium">Category</th>
+                    <th class="px-4 py-3 font-medium">Product</th>
+                    <th class="px-4 py-3 font-medium">Price</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for item in chart_data | sort(attribute='category') %}
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ item.category }}</td>
+                    <td class="px-4 py-3 text-gray-800">
+                        <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="hover:underline hover:text-blue-600">{{ item.name }}</a>
+                    </td>
+                    <td class="px-4 py-3 text-gray-600 whitespace-nowrap">${{ "%.2f"|format(item.price) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
     {% endif %}
 
