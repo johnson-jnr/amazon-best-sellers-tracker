@@ -16,20 +16,14 @@ from notify import send_best_seller_alert, send_empty_scrape_alert
 from utils import parse_price
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
 from crawl4ai.extraction_strategy import JsonCssExtractionStrategy
-from environs import Env
 from fastapi.templating import Jinja2Templates
+from settings import DEBUG, BASE_URL, TORTOISE_ORM
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s"
 )
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="templates")
-
-env = Env()
-env.read_env()
-DEV = env.bool("DEBUG", default=False)
-
-BASE_URL = "https://www.amazon.com"
 
 schema = {
     "name": "Amazon Bestsellers",
@@ -70,21 +64,15 @@ scheduler = AsyncIOScheduler()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not DEV:
+    if not DEBUG:
         scheduler.add_job(main, IntervalTrigger(hours=6))
         scheduler.start()
         logger.info("Scheduler started — scrape_best_sellers runs every 6 hours")
     try:
-        async with RegisterTortoise(
-            app,
-            db_url="sqlite://db.sqlite3",
-            modules={"models": ["models"]},
-            generate_schemas=DEV,
-            add_exception_handlers=True,
-        ):
+        async with RegisterTortoise(app, config=TORTOISE_ORM, add_exception_handlers=True):
             yield
     finally:
-        if not DEV and scheduler.running:
+        if not DEBUG and scheduler.running:
             scheduler.shutdown(wait=False)
             logger.info("Scheduler stopped")
 
@@ -178,7 +166,7 @@ async def home(request: Request):
     )
 
 
-# @app.get("/scrape")
+@app.get("/scrape")
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
