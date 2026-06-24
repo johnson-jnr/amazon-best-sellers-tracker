@@ -3,6 +3,8 @@ import logging
 from datetime import datetime, timezone, timedelta
 
 from contextlib import asynccontextmanager
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from tortoise.contrib.fastapi import RegisterTortoise
@@ -63,16 +65,28 @@ schema = {
 }
 
 
+scheduler = AsyncIOScheduler()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with RegisterTortoise(
-        app,
-        db_url="sqlite://db.sqlite3",
-        modules={"models": ["models"]},
-        generate_schemas=DEV,
-        add_exception_handlers=True,
-    ):
-        yield
+    if not DEV:
+        scheduler.add_job(main, IntervalTrigger(hours=6))
+        scheduler.start()
+        logger.info("Scheduler started — scrape_best_sellers runs every 6 hours")
+    try:
+        async with RegisterTortoise(
+            app,
+            db_url="sqlite://db.sqlite3",
+            modules={"models": ["models"]},
+            generate_schemas=DEV,
+            add_exception_handlers=True,
+        ):
+            yield
+    finally:
+        if not DEV and scheduler.running:
+            scheduler.shutdown(wait=False)
+            logger.info("Scheduler stopped")
 
 
 app = FastAPI(lifespan=lifespan)
@@ -103,13 +117,19 @@ async def home(request: Request):
     categories = (
         await Category.all()
         .order_by("name")
-        .prefetch_related(
-            Prefetch("items", queryset=Item.all().order_by("created_at"))
-        )
+        .prefetch_related(Prefetch("items", queryset=Item.all().order_by("created_at")))
     )
 
-    last_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("-scraped_at").first()
-    first_log = await ScrapeLog.filter(source=BASE_URL, status="success").order_by("scraped_at").first()
+    last_log = (
+        await ScrapeLog.filter(source=BASE_URL, status="success")
+        .order_by("-scraped_at")
+        .first()
+    )
+    first_log = (
+        await ScrapeLog.filter(source=BASE_URL, status="success")
+        .order_by("scraped_at")
+        .first()
+    )
     last_updated = last_log.scraped_at if last_log else None
     first_scraped = first_log.scraped_at if first_log else None
     ceiling = last_log.scraped_at if last_log else datetime.now(timezone.utc)
@@ -123,32 +143,42 @@ async def home(request: Request):
         priced = [i for i in items if i.price is not None]
         if priced:
             latest = max(priced, key=lambda i: i.created_at)
-            chart_data.append({
-                "category": cat.name,
-                "price": float(latest.price),
-                "name": latest.name,
-                "url": latest.url,
-            })
+            chart_data.append(
+                {
+                    "category": cat.name,
+                    "price": float(latest.price),
+                    "name": latest.name,
+                    "url": latest.url,
+                }
+            )
 
         for i, item in enumerate(items):
             end = items[i + 1].created_at if i + 1 < len(items) else ceiling
-            reign_data.append({
-                "category": cat.name,
-                "name": item.name,
-                "url": item.url,
-                "start": item.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            })
+            reign_data.append(
+                {
+                    "category": cat.name,
+                    "name": item.name,
+                    "url": item.url,
+                    "start": item.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                }
+            )
     changes_data = await _build_changes_data(ceiling)
 
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"chart_data": chart_data, "reign_data": reign_data, "changes_data": changes_data, "last_updated": last_updated, "first_scraped": first_scraped},
+        context={
+            "chart_data": chart_data,
+            "reign_data": reign_data,
+            "changes_data": changes_data,
+            "last_updated": last_updated,
+            "first_scraped": first_scraped,
+        },
     )
 
 
-@app.get("/scrape")
+# @app.get("/scrape")
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
@@ -156,12 +186,18 @@ async def main():
 
         if isinstance(sellers, dict) and "error" in sellers:
             logger.error("Crawl failed: %s", sellers["error"])
-            await ScrapeLog.create(source=BASE_URL, status="failed", error=sellers["error"])
+            await ScrapeLog.create(
+                source=BASE_URL, status="failed", error=sellers["error"]
+            )
             return sellers
 
         if not sellers:
-            logger.warning("Scrape returned no items — possible selector change or bot block")
-            await ScrapeLog.create(source=BASE_URL, status="failed", error="No items extracted")
+            logger.warning(
+                "Scrape returned no items — possible selector change or bot block"
+            )
+            await ScrapeLog.create(
+                source=BASE_URL, status="failed", error="No items extracted"
+            )
             send_empty_scrape_alert(["Amazon Best Sellers"])
             return {"error": "No items extracted"}
 
@@ -173,7 +209,9 @@ async def main():
             new_item_data = entry["item"]
 
             last_scraped_item = (
-                await Item.filter(category_id=category.id).order_by("-created_at").first()
+                await Item.filter(category_id=category.id)
+                .order_by("-created_at")
+                .first()
             )
 
             if not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]:
@@ -185,7 +223,9 @@ async def main():
                     price=new_item_data["price"],
                 )
                 item_updates.append(entry)
-                logger.info("New #1 in '%s': %s", entry["category"], new_item_data["name"])
+                logger.info(
+                    "New #1 in '%s': %s", entry["category"], new_item_data["name"]
+                )
 
         if not item_updates:
             await ScrapeLog.create(
@@ -204,7 +244,9 @@ async def main():
             items_scraped=len(sellers),
             items_updated=len(item_updates),
         )
-        logger.info("Scrape complete — %d scraped, %d updated", len(sellers), len(item_updates))
+        logger.info(
+            "Scrape complete — %d scraped, %d updated", len(sellers), len(item_updates)
+        )
         return {"scraped": len(sellers), "notified": len(item_updates)}
 
     except Exception as e:

@@ -11,4 +11,5 @@ dependencies = [
     "aiosqlite>=0.20.0",
     "uvicorn>=0.32.0",
     "environs>=14.0.0",
+    "apscheduler>=3.11.2",
 ]
