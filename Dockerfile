@@ -11,4 +11,4 @@ RUN uv run crawl4ai-setup
 
 COPY . .
 
-CMD ["sh", "-c", "uv run aerich upgrade && uv run uvicorn main:app --host 0.0.0.0 --port $PORT"]
+CMD ["sh", "-c", "uv run uvicorn main:app --host 0.0.0.0 --port $PORT"]
