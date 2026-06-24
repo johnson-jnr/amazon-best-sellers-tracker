@@ -248,7 +248,12 @@ async def scrape_best_sellers():
     # return MOCK_BEST_SELLERS
 
     browser_config = BrowserConfig(
-        headless=True, viewport_width=1920, viewport_height=1080
+        headless=True,
+        viewport_width=1920,
+        viewport_height=1080,
+        headers={
+            "Accept-Language": "en-US,en;q=0.9",
+        }
     )
     crawler_config = CrawlerRunConfig(
         wait_for="css:.a-carousel-container",
