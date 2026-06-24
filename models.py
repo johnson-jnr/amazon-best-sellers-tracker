@@ -37,6 +37,7 @@ class ScrapeLog(models.Model):
     items_scraped = fields.IntField(default=0)
     items_updated = fields.IntField(default=0)
     error = fields.TextField(null=True)
+    extracted_content = fields.TextField(null=True)
 
     class Meta:
         table = "scrape_log"

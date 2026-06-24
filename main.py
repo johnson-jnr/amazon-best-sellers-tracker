@@ -15,6 +15,7 @@ from models import Category, Item, ScrapeLog
 from mock import MOCK_BEST_SELLERS
 from notify import send_best_seller_alert, send_empty_scrape_alert
 from utils import parse_price
+from bs4 import BeautifulSoup
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
 from crawl4ai.extraction_strategy import JsonCssExtractionStrategy
 from fastapi.templating import Jinja2Templates
@@ -26,9 +27,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="templates")
 
+BASE_SELECTOR = ".a-carousel-container"
+
 schema = {
     "name": "Amazon Bestsellers",
-    "baseSelector": ".a-carousel-container",
+    "baseSelector": BASE_SELECTOR,
     "fields": [
         {"name": "category", "selector": "h2.a-carousel-heading", "type": "text"},
         {
@@ -171,7 +174,7 @@ async def home(request: Request):
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
-        sellers = await scrape_best_sellers()
+        sellers, carousel_html = await scrape_best_sellers()
 
         if isinstance(sellers, dict) and "error" in sellers:
             logger.error("Crawl failed: %s", sellers["error"])
@@ -222,6 +225,7 @@ async def main():
                 status="success",
                 items_scraped=len(sellers),
                 items_updated=0,
+                extracted_content=carousel_html,
             )
             logger.info("Scrape complete — %d scraped, 0 updated", len(sellers))
             return {"response": "No updates"}
@@ -232,6 +236,7 @@ async def main():
             status="success",
             items_scraped=len(sellers),
             items_updated=len(item_updates),
+            extracted_content=carousel_html,
         )
         logger.info(
             "Scrape complete — %d scraped, %d updated", len(sellers), len(item_updates)
@@ -256,7 +261,7 @@ async def scrape_best_sellers():
         }
     )
     crawler_config = CrawlerRunConfig(
-        wait_for="css:.a-carousel-container",
+        wait_for=f"css:{BASE_SELECTOR}",
         page_timeout=60000,
         extraction_strategy=JsonCssExtractionStrategy(schema=schema),
     )
@@ -267,7 +272,10 @@ async def scrape_best_sellers():
         )
 
     if not result.success:
-        return {"error": "Crawl failed"}
+        return {"error": "Crawl failed"}, None
+
+    soup = BeautifulSoup(result.html, "html.parser")
+    carousel_html = "\n".join(str(el) for el in soup.select(BASE_SELECTOR))
 
     raw = json.loads(result.extracted_content)
     results = []
@@ -296,4 +304,4 @@ async def scrape_best_sellers():
                 }
             )
 
-    return results
+    return results, carousel_html
