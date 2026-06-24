@@ -30,14 +30,14 @@
         </div>
 
         {# Top row: price chart + current best sellers table side by side #}
-        <div class="grid grid-cols-2 gap-6">
+        <div class="grid xl:grid-cols-2 gap-6">
 
             {# Bar chart: latest #1 product price per category #}
             <div class="bg-white rounded-2xl shadow p-6 flex flex-col h-full">
                 <h2 class="text-lg font-semibold text-gray-700 mb-4">#1 Item by Category</h2>
                 {% if chart_data %}
                     <div class="flex-1 relative">
-                        <canvas id="priceChart"></canvas>
+                        <canvas class="h-full w-full" id="priceChart"></canvas>
                     </div>
                     <script>
                         const chartData = {{ chart_data | tojson }};
@@ -137,15 +137,15 @@
                 <h2 class="text-lg font-semibold text-gray-700 mb-4">Current Best Sellers</h2>
                 <table class="w-full text-sm text-left">
                     <thead>
-                        <tr class="bg-gray-50 text-gray-500 uppercase text-[10px]">
+                        <tr class="bg-white uppercase text-[10px]">
                             <th class="px-4 py-3 font-bold">Category</th>
                             <th class="px-4 py-3 font-bold">Product</th>
                             <th class="px-4 py-3 font-bold">Price</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-100">
+                    <tbody>
                         {% for item in chart_data | sort(attribute='category') %}
-                        <tr class="hover:bg-gray-50 text-xs">
+                        <tr class="even:bg-white odd:bg-gray-100 hover:bg-zinc-200 text-xs">
                             <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ item.category }}</td>
                             <td class="px-4 py-3 text-gray-800">
                                 <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="hover:underline hover:text-blue-600">{{ item.name }}</a>
