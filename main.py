@@ -73,7 +73,9 @@ async def lifespan(app: FastAPI):
         scheduler.start()
         logger.info("Scheduler started — scrape_best_sellers runs every 6 hours")
     try:
-        async with RegisterTortoise(app, config=TORTOISE_ORM, add_exception_handlers=True):
+        async with RegisterTortoise(
+            app, config=TORTOISE_ORM, add_exception_handlers=True
+        ):
             yield
     finally:
         if not DEBUG and scheduler.running:
@@ -170,7 +172,7 @@ async def home(request: Request):
     )
 
 
-@app.get("/scrape")
+# @app.get("/scrape")
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
@@ -190,7 +192,9 @@ async def main():
             await ScrapeLog.create(
                 source=BASE_URL, status="failed", error="No items extracted"
             )
-            asyncio.get_running_loop().run_in_executor(None, send_empty_scrape_alert, ["Amazon Best Sellers"])
+            asyncio.get_running_loop().run_in_executor(
+                None, send_empty_scrape_alert, ["Amazon Best Sellers"]
+            )
             return {"error": "No items extracted"}
 
         item_updates = []
@@ -230,7 +234,9 @@ async def main():
             logger.info("Scrape complete — %d scraped, 0 updated", len(sellers))
             return {"response": "No updates"}
 
-        asyncio.get_running_loop().run_in_executor(None, send_best_seller_alert, item_updates)
+        asyncio.get_running_loop().run_in_executor(
+            None, send_best_seller_alert, item_updates
+        )
         await ScrapeLog.create(
             source=BASE_URL,
             status="success",
@@ -258,7 +264,7 @@ async def scrape_best_sellers():
         viewport_height=1080,
         headers={
             "Accept-Language": "en-US,en;q=0.9",
-        }
+        },
     )
     crawler_config = CrawlerRunConfig(
         wait_for=f"css:{BASE_SELECTOR}",
