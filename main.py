@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import datetime, timezone, timedelta
@@ -186,7 +187,7 @@ async def main():
             await ScrapeLog.create(
                 source=BASE_URL, status="failed", error="No items extracted"
             )
-            send_empty_scrape_alert(["Amazon Best Sellers"])
+            asyncio.get_running_loop().run_in_executor(None, send_empty_scrape_alert, ["Amazon Best Sellers"])
             return {"error": "No items extracted"}
 
         item_updates = []
@@ -225,7 +226,7 @@ async def main():
             logger.info("Scrape complete — %d scraped, 0 updated", len(sellers))
             return {"response": "No updates"}
 
-        send_best_seller_alert(item_updates)
+        asyncio.get_running_loop().run_in_executor(None, send_best_seller_alert, item_updates)
         await ScrapeLog.create(
             source=BASE_URL,
             status="success",

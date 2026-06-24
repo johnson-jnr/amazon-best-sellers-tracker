@@ -1,40 +1,25 @@
-import smtplib
-import os
 import logging
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from dotenv import load_dotenv
-
-load_dotenv()
+import resend
+from settings import RESEND_API_KEY, EMAIL_SENDER, EMAIL_RECIPIENT
 
 logger = logging.getLogger(__name__)
 
-GMAIL_SENDER = os.environ.get("GMAIL_SENDER")
-GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD")
-GMAIL_RECIPIENT = os.environ.get("GMAIL_RECIPIENT")
+resend.api_key = RESEND_API_KEY
 
 
 def send_best_seller_alert(updates: list[dict]):
-    """
-    updates: list of {"category": str, "item": {"name": str, "url": str, "price": str}}
-    """
     if not updates:
         logger.info("No updates to send, skipping email")
         return
 
-    if not all([GMAIL_SENDER, GMAIL_APP_PASSWORD, GMAIL_RECIPIENT]):
-        logger.error(
-            "Missing Gmail env vars: GMAIL_SENDER, GMAIL_APP_PASSWORD or GMAIL_RECIPIENT not set"
-        )
+    if not all([RESEND_API_KEY, EMAIL_SENDER, EMAIL_RECIPIENT]):
+        logger.error("Missing env vars: RESEND_API_KEY, EMAIL_SENDER or EMAIL_RECIPIENT not set")
         return
-
-    logger.info(f"Preparing alert for {len(updates)} update(s)")
 
     rows = ""
     for entry in sorted(updates, key=lambda e: e["category"]):
         category = entry["category"]
         item = entry["item"]
-        logger.debug(f"Adding row — category: {category}, item: {item['name']}")
         rows += f"""
         <tr>
             <td style="padding:8px;border:1px solid #ddd"><strong>{category}</strong></td>
@@ -60,41 +45,25 @@ def send_best_seller_alert(updates: list[dict]):
     </body></html>
     """
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"Amazon Best Sellers Update — {len(updates)} change(s)"
-    msg["From"] = GMAIL_SENDER
-    msg["To"] = GMAIL_RECIPIENT
-    msg.attach(MIMEText(html, "html"))
-
     try:
-        logger.info(f"Connecting to Gmail SMTP — sending to {GMAIL_RECIPIENT}")
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-            server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
-            server.sendmail(GMAIL_SENDER, GMAIL_RECIPIENT, msg.as_string())
+        resend.Emails.send({
+            "from": EMAIL_SENDER,
+            "to": [EMAIL_RECIPIENT],
+            "subject": f"Amazon Best Sellers Update — {len(updates)} change(s)",
+            "html": html,
+        })
         logger.info("Email sent successfully")
-    except smtplib.SMTPAuthenticationError:
-        logger.error(
-            "Gmail authentication failed — check GMAIL_SENDER and GMAIL_APP_PASSWORD"
-        )
-    except smtplib.SMTPException as e:
-        logger.error(f"Failed to send email: {e}")
+    except Exception as e:
+        logger.error("Failed to send email: %s", e)
 
 
 def send_empty_scrape_alert(categories: list[str]):
-    """
-    categories: list of category names that returned no items during scrape.
-    Alerts the user that a scrape yielded nothing — possible bot block or DOM change.
-    """
     if not categories:
         return
 
-    if not all([GMAIL_SENDER, GMAIL_APP_PASSWORD, GMAIL_RECIPIENT]):
-        logger.error(
-            "Missing Gmail env vars: GMAIL_SENDER, GMAIL_APP_PASSWORD or GMAIL_RECIPIENT not set"
-        )
+    if not all([RESEND_API_KEY, EMAIL_SENDER, EMAIL_RECIPIENT]):
+        logger.error("Missing env vars: RESEND_API_KEY, EMAIL_SENDER or EMAIL_RECIPIENT not set")
         return
-
-    logger.warning(f"Sending empty-scrape alert for {len(categories)} category/ies: {categories}")
 
     rows = "".join(
         f'<tr><td style="padding:8px;border:1px solid #ddd">{cat}</td></tr>'
@@ -114,28 +83,16 @@ def send_empty_scrape_alert(categories: list[str]):
         </tr>
         {rows}
     </table>
-    <p style="margin-top:16px;color:#555">
-        Please check the scraper logs and verify that the Amazon page structure
-        still matches the expected selectors.
-    </p>
     </body></html>
     """
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"Amazon Scraper Warning — {len(categories)} empty result(s)"
-    msg["From"] = GMAIL_SENDER
-    msg["To"] = GMAIL_RECIPIENT
-    msg.attach(MIMEText(html, "html"))
-
     try:
-        logger.info(f"Connecting to Gmail SMTP — sending empty-scrape alert to {GMAIL_RECIPIENT}")
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-            server.login(GMAIL_SENDER, GMAIL_APP_PASSWORD)
-            server.sendmail(GMAIL_SENDER, GMAIL_RECIPIENT, msg.as_string())
+        resend.Emails.send({
+            "from": EMAIL_SENDER,
+            "to": [EMAIL_RECIPIENT],
+            "subject": f"Amazon Scraper Warning — {len(categories)} empty result(s)",
+            "html": html,
+        })
         logger.info("Empty-scrape alert sent successfully")
-    except smtplib.SMTPAuthenticationError:
-        logger.error(
-            "Gmail authentication failed — check GMAIL_SENDER and GMAIL_APP_PASSWORD"
-        )
-    except smtplib.SMTPException as e:
-        logger.error(f"Failed to send empty-scrape alert: {e}")
+    except Exception as e:
+        logger.error("Failed to send empty-scrape alert: %s", e)
