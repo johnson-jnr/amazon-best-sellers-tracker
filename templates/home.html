@@ -226,9 +226,9 @@
                 document.getElementById("reignChartWrap").style.height = Math.max(300, reignCategories.length * 32) + 'px';
 
                 const REIGN_RANGES = {
-                    week:  { ms: 7 * 864e5,    unit: 'day' },
-                    month: { ms: 30 * 864e5,   unit: 'week' },
-                    year:  { ms: 365 * 864e5,  unit: 'month' },
+                    week:  { start: dateFns.startOfDay(dateFns.subDays(new Date(), 7)), unit: 'day' },
+                    month: { start: dateFns.startOfDay(dateFns.subMonths(new Date(), 1)), unit: 'week' },
+                    year:  { start: dateFns.startOfDay(dateFns.subYears(new Date(), 1)), unit: 'month' },
                 };
 
                 const now = Date.now();
@@ -292,7 +292,7 @@
                         scales: {
                             x: {
                                 type: 'time',
-                                min: now - defaultRange.ms,
+                                min: defaultRange.start,
                                 max: now,
                                 time: { unit: defaultRange.unit },
                                 title: { display: false },
@@ -303,10 +303,9 @@
                 });
 
                 document.getElementById("reignFilter").addEventListener('change', e => {
-                    const { ms, unit } = REIGN_RANGES[e.target.value];
-                    const now = Date.now();
-                    reignChart.options.scales.x.min = now - ms;
-                    reignChart.options.scales.x.max = now;
+                    const { start, unit } = REIGN_RANGES[e.target.value];
+                    reignChart.options.scales.x.min = start;
+                    reignChart.options.scales.x.max = Date.now();
                     reignChart.options.scales.x.time.unit = unit;
                     reignChart.update();
                 });
@@ -336,9 +335,9 @@
                 const _fmt = (d) => dateFns.format(d, 'do MMMM');
                 const _fmtYear = (d) => dateFns.format(d, 'do MMMM yyyy');
                 const CHANGES_AXIS_LABELS = {
-                    week:  `Number of changes in the past week (${_fmt(dateFns.subDays(_now, 7))} - ${_fmt(_now)})`,
-                    month: `Number of changes in the past month (${_fmt(dateFns.subMonths(_now, 1))} - ${_fmt(_now)})`,
-                    year:  `Number of changes in the past year (${_fmtYear(dateFns.subYears(_now, 1))} - ${_fmtYear(_now)})`,
+                    week:  `Number of turnovers in the past week (${_fmt(dateFns.subDays(_now, 7))} - ${_fmt(_now)})`,
+                    month: `Number of turnovers in the past month (${_fmt(dateFns.subMonths(_now, 1))} - ${_fmt(_now)})`,
+                    year:  `Number of turnovers in the past year (${_fmtYear(dateFns.subYears(_now, 1))} - ${_fmtYear(_now)})`,
                 };
 
                 function getChangesForRange(rangeKey) {
