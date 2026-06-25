@@ -195,25 +195,29 @@
                 for (let i = 0; i < maxReigns; i++) {
                     const data = [];
                     const meta = [];
+                    const colors = [];
 
-                    reignCategories.forEach(cat => {
+                    reignCategories.forEach((cat, catIndex) => {
                         const reign = reignsByCategory[cat][i];
                         if (!reign) {
                             data.push(null);
+                            colors.push(null);
                             meta.push(null);
                         } else {
-                            data.push([new Date(reign.start).getTime(), new Date(reign.end).getTime()]);
+                            const s = new Date(reign.start).getTime();
+                            const e = new Date(reign.end).getTime();
+                            data.push([s, e]);
+                            colors.push(familyColor(COLOR_PALETTE[catIndex % COLOR_PALETTE.length], i));
                             meta.push({ name: reign.name, url: reign.url });
                         }
                     });
 
                     reignDatasets.push({
                         data,
-                        backgroundColor: COLOR_PALETTE[i % COLOR_PALETTE.length],
+                        backgroundColor: colors,
                         borderWidth: 1,
                         borderColor: '#fff',
                         borderRadius: 3,
-                        maxBarThickness: 24,
                     });
                     reignMeta.push(meta);
                 }
@@ -239,8 +243,8 @@
                         plugins: {
                             legend: { display: false },
                             datalabels: {
-                                anchor: 'center',
-                                align: 'center',
+                                anchor: 'start',
+                                align: 'end',
                                 clip: true,
                                 display: 'auto',
                                 color: '#fff',
@@ -248,8 +252,14 @@
                                 formatter: (value, context) => {
                                     const m = reignMeta[context.datasetIndex]?.[context.dataIndex];
                                     if (!m) return null;
+                                    const raw = context.chart.data.datasets[context.datasetIndex].data[context.dataIndex];
+                                    const xScale = context.chart.scales.x;
+                                    const w = Math.abs(xScale.getPixelForValue(raw[1]) - xScale.getPixelForValue(raw[0]));
+                                    // breakpoints chosen empirically; adjust if font-size changes from 11
+                                    const NARROW_PX = 80, MEDIUM_PX = 140;
+                                    const maxChars = w < NARROW_PX ? 6 : w < MEDIUM_PX ? 12 : 24;
                                     const name = m.name;
-                                    return name.length > 18 ? name.substring(0, 18) + '…' : name;
+                                    return name.length > maxChars ? name.substring(0, maxChars) + '…' : name;
                                 }
                             },
                             tooltip: {
@@ -350,7 +360,7 @@
 
                 const initialChanges = getChangesForRange('week');
 
-                document.getElementById("changesChartWrap").style.height = Math.max(200, initialChanges.labels.length * 56) + 'px';
+                document.getElementById("changesChartWrap").style.height = Math.max(200, initialChanges.labels.length * 50) + 'px';
 
                 const changesChart = new Chart(document.getElementById("changesChart"), {
                     type: 'bar',

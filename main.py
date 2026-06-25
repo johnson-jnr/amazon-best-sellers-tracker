@@ -126,7 +126,7 @@ async def home(request: Request):
     )
     last_updated = last_log.scraped_at if last_log else None
     first_scraped = first_log.scraped_at if first_log else None
-    ceiling = last_log.scraped_at if last_log else datetime.now(timezone.utc)
+    ceiling = datetime.now(timezone.utc)
 
     chart_data = []
     reign_data = []
