@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone, timedelta
-
+from dateutil.relativedelta import relativedelta
 from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -88,10 +88,13 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 async def _build_changes_data(ceiling: datetime) -> dict:
-    ranges = {"week": 7, "month": 30, "year": 365}
+    cutoffs = {
+        "week": ceiling - timedelta(weeks=1),
+        "month": ceiling - relativedelta(months=1),
+        "year": ceiling - relativedelta(years=1),
+    }
     result = {}
-    for key, days in ranges.items():
-        cutoff = ceiling - timedelta(days=days)
+    for key, cutoff in cutoffs.items():
         rows = (
             await Item.filter(created_at__gte=cutoff, created_at__lte=ceiling)
             .group_by("category_id")

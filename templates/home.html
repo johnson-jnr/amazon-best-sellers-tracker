@@ -8,6 +8,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@3/cdn.min.js"></script>
     <script src="/static/js/utils.js"></script>
     <link rel="stylesheet" href="/static/css/main.css">
 </head>
@@ -330,10 +331,14 @@
             <p id="changesEmpty" class="text-gray-400 text-sm hidden">No changes recorded for this period.</p>
             <script>
                 const changesData = {{ changes_data | tojson }};
+
+                const _now = new Date();
+                const _fmt = (d) => dateFns.format(d, 'do MMMM');
+                const _fmtYear = (d) => dateFns.format(d, 'do MMMM yyyy');
                 const CHANGES_AXIS_LABELS = {
-                    week: 'Number of changes this week',
-                    month: 'Number of changes this month',
-                    year: 'Number of changes this year',
+                    week:  `Number of changes in the past week (${_fmt(dateFns.subDays(_now, 7))} - ${_fmt(_now)})`,
+                    month: `Number of changes in the past month (${_fmt(dateFns.subMonths(_now, 1))} - ${_fmt(_now)})`,
+                    year:  `Number of changes in the past year (${_fmtYear(dateFns.subYears(_now, 1))} - ${_fmtYear(_now)})`,
                 };
 
                 function getChangesForRange(rangeKey) {
