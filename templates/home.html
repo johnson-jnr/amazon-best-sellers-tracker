@@ -35,7 +35,7 @@
 
             {# Bar chart: latest #1 product price per category #}
             <div class="bg-white rounded-2xl shadow p-6 flex flex-col h-full">
-                <h2 class="text-lg font-semibold text-gray-700 mb-4">#1 Item by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">#1 Best Seller Price by Category</h2>
                 {% if chart_data %}
                     <div class="flex-1 relative">
                         <canvas class="h-full w-full" id="priceChart"></canvas>
@@ -137,9 +137,9 @@
             </div>
 
             {# Table: current #1 product per category with name, category, and price #}
-            {% if chart_data %}
+            {% if current_data %}
             <div class="bg-white rounded-2xl shadow p-6">
-                <h2 class="text-lg font-semibold text-gray-700 mb-4">Current Best Sellers</h2>
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">Current #1 Best Sellers</h2>
                 <table class="w-full text-sm text-left">
                     <thead>
                         <tr class="bg-white uppercase text-[10px]">
@@ -149,13 +149,15 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for item in chart_data | sort(attribute='category') %}
+                        {% for item in current_data | sort(attribute='category') %}
                         <tr class="even:bg-white odd:bg-gray-100 hover:bg-zinc-200 text-xs">
                             <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ item.category }}</td>
                             <td class="px-4 py-3 text-gray-800">
                                 <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer" class="hover:underline hover:text-blue-600">{{ item.name }}</a>
                             </td>
-                            <td class="px-4 py-3 text-gray-600 whitespace-nowrap">${{ "%.2f"|format(item.price) }}</td>
+                            <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
+                                {% if item.price is not none %}${{ "%.2f"|format(item.price) }}{% else %}<span class="text-gray-400 italic">Price not currently available</span>{% endif %}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -169,7 +171,7 @@
         {% if reign_data %}
         <div class="bg-white rounded-2xl shadow p-6 mt-8">
             <div class="flex items-center justify-between mb-1">
-                <h2 class="text-lg font-semibold text-gray-700">#1 Reign History by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700">#1 Best Seller Reign History by Category</h2>
                 <select id="reignFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
                     <option value="week" selected>Week</option>
                     <option value="month">Month</option>
@@ -317,7 +319,7 @@
         {% if changes_data.week or changes_data.month or changes_data.year %}
         <div class="bg-white rounded-2xl shadow p-6 mt-8">
             <div class="flex items-center justify-between mb-1">
-                <h2 class="text-lg font-semibold text-gray-700">#1 Turnover by Category</h2>
+                <h2 class="text-lg font-semibold text-gray-700">#1 Best Seller Turnover by Category</h2>
                 <select id="changesFilter" class="text-sm border border-gray-200 rounded-lg px-3 py-1 text-gray-600 focus:outline-none">
                     <option value="week" selected>Week</option>
                     <option value="month">Month</option>

@@ -4,7 +4,7 @@ import re
 def parse_price(raw_price: str) -> float | None:
     if not raw_price or not raw_price.strip():
         return None
-    numeric = re.search(r'[\d,]+\.?\d*', raw_price.strip())
-    if not numeric:
+    match = re.search(r'\$([\d,]+\.?\d*)', raw_price.strip())
+    if not match:
         return None
-    return float(numeric.group().replace(",", ""))
+    return float(match.group(1).replace(",", ""))

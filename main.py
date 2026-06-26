@@ -50,7 +50,11 @@ schema = {
                     "type": "attribute",
                     "attribute": "href",
                 },
-                {"name": "price", "selector": ".a-color-price", "type": "text"},
+                {
+                    "name": "price",
+                    "selector": ".a-color-price, .p13n-sc-price",
+                    "type": "text",
+                },
                 {
                     "name": "asin",
                     "selector": "[data-asin]",
@@ -131,21 +135,24 @@ async def home(request: Request):
     first_scraped = first_log.scraped_at if first_log else None
     ceiling = datetime.now(timezone.utc)
 
-    chart_data = []
+    current_data = []
     reign_data = []
 
     for cat in categories:
         items = list(cat.items)
 
-        priced = [i for i in items if i.price is not None]
-        if priced:
-            latest = max(priced, key=lambda i: i.created_at)
-            chart_data.append(
+        if items:
+            latest_item = max(items, key=lambda i: i.created_at)
+            current_data.append(
                 {
                     "category": cat.name,
-                    "price": float(latest.price),
-                    "name": latest.name,
-                    "url": latest.url,
+                    "name": latest_item.name,
+                    "url": latest_item.url,
+                    "price": (
+                        float(latest_item.price)
+                        if latest_item.price is not None
+                        else None
+                    ),
                 }
             )
 
@@ -160,6 +167,7 @@ async def home(request: Request):
                     "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 }
             )
+    chart_data = [entry for entry in current_data if entry["price"] is not None]
     changes_data = await _build_changes_data(ceiling)
 
     return templates.TemplateResponse(
@@ -167,6 +175,7 @@ async def home(request: Request):
         name="home.html",
         context={
             "chart_data": chart_data,
+            "current_data": current_data,
             "reign_data": reign_data,
             "changes_data": changes_data,
             "last_updated": last_updated,
