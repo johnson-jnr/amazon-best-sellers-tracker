@@ -222,7 +222,9 @@ async def main():
                 .first()
             )
 
-            if not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]:
+            asin_changed = not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]
+
+            if asin_changed:
                 await Item.create(
                     category=category,
                     name=new_item_data["name"],
@@ -234,6 +236,8 @@ async def main():
                 logger.info(
                     "New #1 in '%s': %s", entry["category"], new_item_data["name"]
                 )
+            else:
+                await Item.filter(id=last_scraped_item.id).update(price=new_item_data["price"])
 
         if not item_updates:
             await ScrapeLog.create(
@@ -279,7 +283,8 @@ async def scrape_best_sellers():
         },
     )
     crawler_config = CrawlerRunConfig(
-        wait_for=f"js:Array.from(document.querySelectorAll('{BASE_SELECTOR}')).every(el => el.classList.contains('a-carousel-initialized'))",
+        wait_for=f"css:{BASE_SELECTOR}",
+        delay_before_return_html=2.0,
         page_timeout=60000,
         extraction_strategy=JsonCssExtractionStrategy(schema=schema),
     )
