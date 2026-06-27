@@ -289,7 +289,8 @@ async def scrape_best_sellers():
         },
     )
     crawler_config = CrawlerRunConfig(
-        wait_for=f"js:() => document.querySelectorAll('{BASE_SELECTOR}').length > 3",
+        wait_until="networkidle",
+        delay_before_return_html=2,
         page_timeout=60000,
         extraction_strategy=JsonCssExtractionStrategy(schema=schema),
     )
