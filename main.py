@@ -287,6 +287,9 @@ async def scrape_best_sellers():
         headers={
             "Accept-Language": "en-US,en;q=0.9",
         },
+        avoid_ads=True,
+        avoid_css=True,
+        text_mode=True,
     )
     crawler_config = CrawlerRunConfig(
         wait_until="networkidle",
