@@ -184,7 +184,7 @@ async def home(request: Request):
     )
 
 
-# @app.get("/scrape")
+@app.get("/scrape")
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
@@ -279,7 +279,7 @@ async def scrape_best_sellers():
         },
     )
     crawler_config = CrawlerRunConfig(
-        wait_for=f"css:{BASE_SELECTOR}",
+        wait_for=f"js:Array.from(document.querySelectorAll('{BASE_SELECTOR}')).every(el => el.classList.contains('a-carousel-initialized'))",
         page_timeout=60000,
         extraction_strategy=JsonCssExtractionStrategy(schema=schema),
     )
