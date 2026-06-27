@@ -222,7 +222,9 @@ async def main():
                 .first()
             )
 
-            asin_changed = not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]
+            asin_changed = (
+                not last_scraped_item or last_scraped_item.asin != new_item_data["asin"]
+            )
 
             if asin_changed:
                 await Item.create(
@@ -237,7 +239,9 @@ async def main():
                     "New #1 in '%s': %s", entry["category"], new_item_data["name"]
                 )
             else:
-                await Item.filter(id=last_scraped_item.id).update(price=new_item_data["price"])
+                await Item.filter(id=last_scraped_item.id).update(
+                    price=new_item_data["price"]
+                )
 
         if not ranking_changes:
             await ScrapeLog.create(
@@ -261,7 +265,9 @@ async def main():
             extracted_content=carousel_html,
         )
         logger.info(
-            "Scrape complete — %d scraped, %d ranking changes", len(sellers), len(ranking_changes)
+            "Scrape complete — %d scraped, %d ranking changes",
+            len(sellers),
+            len(ranking_changes),
         )
         return {"scraped": len(sellers), "notified": len(ranking_changes)}
 
@@ -283,8 +289,7 @@ async def scrape_best_sellers():
         },
     )
     crawler_config = CrawlerRunConfig(
-        wait_for=f"css:{BASE_SELECTOR}",
-        delay_before_return_html=2.0,
+        wait_for=f"js:() => document.querySelectorAll('{BASE_SELECTOR}').length > 3",
         page_timeout=60000,
         extraction_strategy=JsonCssExtractionStrategy(schema=schema),
     )
