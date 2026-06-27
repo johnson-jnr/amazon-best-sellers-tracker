@@ -250,7 +250,7 @@
                                 align: 'end',
                                 clip: true,
                                 display: 'auto',
-                                color: '#fff',
+                                color: (context) => getTextColor(context.dataset.backgroundColor[context.dataIndex]),
                                 font: { size: 11 },
                                 formatter: (value, context) => {
                                     const m = reignMeta[context.datasetIndex]?.[context.dataIndex];

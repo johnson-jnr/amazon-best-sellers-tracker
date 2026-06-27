@@ -10,6 +10,15 @@ const CHART_COLORS = {
 
 const COLOR_PALETTE = Object.values(CHART_COLORS);
 
+// Returns '#1a1a1a' for light backgrounds and '#fff' for dark ones.
+function getTextColor(rgbStr) {
+    if (!rgbStr) return '#fff';
+    const m = rgbStr.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+    if (!m) return '#fff';
+    const luminance = (0.299 * parseInt(m[1]) + 0.587 * parseInt(m[2]) + 0.114 * parseInt(m[3])) / 255;
+    return luminance > 0.7 ? '#1a1a1a' : '#fff';
+}
+
 // Returns a hue-shifted variant of an rgb() color for grouping related items.
 // level 0 = base color; levels 1-4 shift hue symmetrically ±12°/±24°, same saturation & lightness.
 function familyColor(rgbStr, level) {
