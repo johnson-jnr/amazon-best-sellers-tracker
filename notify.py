@@ -9,7 +9,7 @@ resend.api_key = RESEND_API_KEY
 
 def send_best_seller_alert(updates: list[dict]):
     if not updates:
-        logger.info("No updates to send, skipping email")
+        logger.info("No ranking changes to notify, skipping email")
         return
 
     if not all([RESEND_API_KEY, EMAIL_SENDER, EMAIL_RECIPIENT]):

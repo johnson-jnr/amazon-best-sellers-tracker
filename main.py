@@ -209,7 +209,7 @@ async def main():
             )
             return {"error": "No items extracted"}
 
-        item_updates = []
+        ranking_changes = []
 
         for entry in sellers:
             category, _ = await Category.get_or_create(name=entry["category"])
@@ -232,14 +232,14 @@ async def main():
                     url=new_item_data["url"],
                     price=new_item_data["price"],
                 )
-                item_updates.append(entry)
+                ranking_changes.append(entry)
                 logger.info(
                     "New #1 in '%s': %s", entry["category"], new_item_data["name"]
                 )
             else:
                 await Item.filter(id=last_scraped_item.id).update(price=new_item_data["price"])
 
-        if not item_updates:
+        if not ranking_changes:
             await ScrapeLog.create(
                 source=BASE_URL,
                 status="success",
@@ -247,23 +247,23 @@ async def main():
                 items_updated=0,
                 extracted_content=carousel_html,
             )
-            logger.info("Scrape complete — %d scraped, 0 updated", len(sellers))
-            return {"response": "No updates"}
+            logger.info("Scrape complete — %d scraped, 0 ranking changes", len(sellers))
+            return {"response": "No ranking changes"}
 
         asyncio.get_running_loop().run_in_executor(
-            None, send_best_seller_alert, item_updates
+            None, send_best_seller_alert, ranking_changes
         )
         await ScrapeLog.create(
             source=BASE_URL,
             status="success",
             items_scraped=len(sellers),
-            items_updated=len(item_updates),
+            items_updated=len(ranking_changes),
             extracted_content=carousel_html,
         )
         logger.info(
-            "Scrape complete — %d scraped, %d updated", len(sellers), len(item_updates)
+            "Scrape complete — %d scraped, %d ranking changes", len(sellers), len(ranking_changes)
         )
-        return {"scraped": len(sellers), "notified": len(item_updates)}
+        return {"scraped": len(sellers), "notified": len(ranking_changes)}
 
     except Exception as e:
         logger.exception("Scrape failed with unexpected error: %s", e)
