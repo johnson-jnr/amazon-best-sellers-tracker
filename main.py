@@ -184,7 +184,7 @@ async def home(request: Request):
     )
 
 
-@app.get("/scrape")
+# @app.get("/scrape")
 async def main():
     logger.info("Scrape started for %s", BASE_URL)
     try:
