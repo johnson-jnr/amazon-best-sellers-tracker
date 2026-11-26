@@ -3,6 +3,8 @@ __pycache__
 .vscode
 .env
 *.md
+!README.md
 *.sqlite3
 *.sqlite3-*
 data/
+.DS_Store
